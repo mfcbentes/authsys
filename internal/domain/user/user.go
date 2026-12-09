@@ -20,7 +20,7 @@ var (
 type User struct {
 	ID           uint
 	FullName     string
-	PersonCode   string // Código de pessoa
+	PersonCode   uint64 // vínculo futuro com Pessoa
 	Username     string // Único (a unicidade é garantida pelo banco/repositório)
 	PasswordHash string // NUNCA a senha em texto puro
 	Email        string
@@ -28,10 +28,10 @@ type User struct {
 
 // NewUser cria um usuário válido ou devolve um erro.
 // Recebe o HASH da senha: quem faz o hash é um serviço (próximo passo).
-func NewUser(fullName, personCode, username, email, passwordHash string) (*User, error) {
+func NewUser(fullName string, personCode uint64, username, email, passwordHash string) (*User, error) {
 	u := &User{
 		FullName:     strings.TrimSpace(fullName),
-		PersonCode:   strings.TrimSpace(personCode),
+		PersonCode:   personCode, // número não precisa de TrimSpace
 		Username:     strings.ToLower(strings.TrimSpace(username)),
 		Email:        strings.ToLower(strings.TrimSpace(email)),
 		PasswordHash: passwordHash,
@@ -47,7 +47,7 @@ func (u *User) validate() error {
 	if u.FullName == "" {
 		return ErrFullNameRequired
 	}
-	if u.PersonCode == "" {
+	if u.PersonCode == 0 {
 		return ErrPersonCodeRequired
 	}
 	if n := len(u.Username); n < 3 || n > 30 || strings.ContainsAny(u.Username, " \t\n") {
