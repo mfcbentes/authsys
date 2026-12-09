@@ -2,16 +2,20 @@ package user
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
 )
 
-// Erros de domínio: ficam no domínio para que qualquer adaptador
-// (HTTP, CLI, gRPC) possa reconhecê-los com errors.Is.
+const (
+	UsernameMinLen = 3
+	UsernameMaxLen = 15
+)
+
 var (
 	ErrFullNameRequired   = errors.New("nome completo é obrigatório")
 	ErrPersonCodeRequired = errors.New("código de pessoa é obrigatório")
-	ErrUsernameInvalid    = errors.New("nome de usuário deve ter entre 3 e 30 caracteres, sem espaços")
+	ErrUsernameInvalid    = fmt.Errorf("nome de usuário deve ter entre %d e %d caracteres, sem espaços", UsernameMinLen, UsernameMaxLen)
 	ErrEmailInvalid       = errors.New("e-mail inválido")
 	ErrPasswordHashEmpty  = errors.New("hash da senha é obrigatório")
 )
@@ -26,15 +30,23 @@ type User struct {
 	Email        string
 }
 
-// NewUser cria um usuário válido ou devolve um erro.
-// Recebe o HASH da senha: quem faz o hash é um serviço (próximo passo).
-func NewUser(fullName string, personCode uint64, username, email, passwordHash string) (*User, error) {
+// NewUserParams agrupa os dados de criação. Com campos nomeados,
+// é impossível trocar username por email sem perceber.
+type NewUserParams struct {
+	FullName     string
+	PersonCode   uint64
+	Username     string
+	Email        string
+	PasswordHash string
+}
+
+func NewUser(p NewUserParams) (*User, error) {
 	u := &User{
-		FullName:     strings.TrimSpace(fullName),
-		PersonCode:   personCode, // número não precisa de TrimSpace
-		Username:     strings.ToLower(strings.TrimSpace(username)),
-		Email:        strings.ToLower(strings.TrimSpace(email)),
-		PasswordHash: passwordHash,
+		FullName:     strings.TrimSpace(p.FullName),
+		PersonCode:   p.PersonCode,
+		Username:     strings.ToLower(strings.TrimSpace(p.Username)),
+		Email:        strings.ToLower(strings.TrimSpace(p.Email)),
+		PasswordHash: p.PasswordHash,
 	}
 
 	if err := u.validate(); err != nil {
@@ -50,10 +62,11 @@ func (u *User) validate() error {
 	if u.PersonCode == 0 {
 		return ErrPersonCodeRequired
 	}
-	if n := len(u.Username); n < 3 || n > 30 || strings.ContainsAny(u.Username, " \t\n") {
+	if n := len(u.Username); n < UsernameMinLen || n > UsernameMaxLen || strings.ContainsAny(u.Username, " \t\n") {
 		return ErrUsernameInvalid
 	}
-	if _, err := mail.ParseAddress(u.Email); err != nil {
+	addr, err := mail.ParseAddress(u.Email)
+	if err != nil || addr.Address != u.Email {
 		return ErrEmailInvalid
 	}
 	if u.PasswordHash == "" {
