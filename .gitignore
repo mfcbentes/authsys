@@ -1,0 +1,7 @@
+# .gitignore
+*.exe
+*.db
+.env
+bin/
+.idea/
+.vscode/
