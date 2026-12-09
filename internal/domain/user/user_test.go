@@ -11,19 +11,19 @@ func TestNewUser(t *testing.T) {
 	tests := []struct {
 		name       string
 		fullName   string
-		personCode string
+		personCode uint64
 		username   string
 		email      string
 		hash       string
 		wantErr    error
 	}{
-		{"válido", "Fernando Silva", "00123", "fernando", "f@mail.com", "hash", nil},
-		{"sem nome", "", "00123", "fernando", "f@mail.com", "hash", user.ErrFullNameRequired},
-		{"sem código", "Fernando", "", "fernando", "f@mail.com", "hash", user.ErrPersonCodeRequired},
-		{"username curto", "Fernando", "1", "fe", "f@mail.com", "hash", user.ErrUsernameInvalid},
-		{"username com espaço", "Fernando", "1", "fer nando", "f@mail.com", "hash", user.ErrUsernameInvalid},
-		{"e-mail inválido", "Fernando", "1", "fernando", "invalido", "hash", user.ErrEmailInvalid},
-		{"sem hash", "Fernando", "1", "fernando", "f@mail.com", "", user.ErrPasswordHashEmpty},
+		{"válido", "Manoel Fernando Cardoso Bentes", 26, "mfcbentes", "mfcbentes.stm@mail.com", "hash", nil},
+		{"sem nome", "", 26, "fernando", "f@mail.com", "hash", user.ErrFullNameRequired},
+		{"sem código", "Fernando", 0, "fernando", "f@mail.com", "hash", user.ErrPersonCodeRequired},
+		{"username curto", "Fernando", 1, "fe", "f@mail.com", "hash", user.ErrUsernameInvalid},
+		{"username com espaço", "Fernando", 1, "fer nando", "f@mail.com", "hash", user.ErrUsernameInvalid},
+		{"e-mail inválido", "Fernando", 1, "fernando", "invalido", "hash", user.ErrEmailInvalid},
+		{"sem hash", "Fernando", 1, "fernando", "f@mail.com", "", user.ErrPasswordHashEmpty},
 	}
 
 	for _, tt := range tests {
@@ -41,7 +41,8 @@ func TestNewUser(t *testing.T) {
 }
 
 func TestNewUser_NormalizaUsernameEEmail(t *testing.T) {
-	u, err := user.NewUser("Fernando", "1", "  FeRnAnDo ", "  F@Mail.COM ", "hash")
+	u, err := user.NewUser("Fernando", 1, "  FeRnAnDo ", "  F@Mail.COM ", "hash")
+	//                                 ^ número, sem aspas
 	if err != nil {
 		t.Fatal(err)
 	}
