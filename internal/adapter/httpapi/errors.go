@@ -39,6 +39,7 @@ var knownErrors = []struct {
 	{auth.ErrPasswordEqualsUsername, http.StatusUnprocessableEntity, "password_equals_username"},
 	{user.ErrUsernameTaken, http.StatusConflict, "username_taken"},
 	{user.ErrEmailTaken, http.StatusConflict, "email_taken"},
+	{auth.ErrInvalidCredentials, http.StatusUnauthorized, "invalid_credentials"},
 }
 
 func writeUseCaseError(c *gin.Context, err error) {

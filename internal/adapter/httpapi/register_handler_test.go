@@ -45,7 +45,7 @@ const validBody = `{"full_name":"Manoel Fernando Cardoso Bentes","person_code":2
 func post(t *testing.T, f *fakeRegisterer, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	router := httpapi.NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), f)
+	router := httpapi.NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.Services{Register: f})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
