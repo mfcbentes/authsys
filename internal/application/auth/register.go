@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mfcbentes/authsys/internal/domain/user"
@@ -16,8 +18,10 @@ const (
 )
 
 var (
-	ErrPasswordTooShort = fmt.Errorf("senha deve ter no mínimo %d caracteres", PasswordMinLen)
-	ErrPasswordTooLong  = fmt.Errorf("senha deve ter no máximo %d bytes", PasswordMaxBytes)
+	ErrPasswordTooShort             = fmt.Errorf("senha deve ter no mínimo %d caracteres", PasswordMinLen)
+	ErrPasswordTooLong              = fmt.Errorf("senha deve ter no máximo %d bytes", PasswordMaxBytes)
+	ErrPasswordNeedsLetterAndNumber = errors.New("senha deve conter letras e números")
+	ErrPasswordEqualsUsername       = errors.New("senha não pode ser igual ao nome de usuário")
 )
 
 // RegisterInput são os dados vindos de fora (HTTP, CLI...). Aqui a senha ainda é texto puro.
@@ -41,7 +45,7 @@ func NewRegisterService(users user.Repository, hasher PasswordHasher, log *slog.
 }
 
 func (s *RegisterService) Execute(ctx context.Context, in RegisterInput) (*user.User, error) {
-	if err := validatePassword(in.Password); err != nil {
+	if err := validatePassword(in.Password, in.Username); err != nil {
 		return nil, err
 	}
 
@@ -75,12 +79,29 @@ func (s *RegisterService) Execute(ctx context.Context, in RegisterInput) (*user.
 	return u, nil
 }
 
-func validatePassword(p string) error {
-	if utf8.RuneCountInString(p) < PasswordMinLen {
+func validatePassword(password, username string) error {
+	if utf8.RuneCountInString(password) < PasswordMinLen {
 		return ErrPasswordTooShort
 	}
-	if len(p) > PasswordMaxBytes {
+	if len(password) > PasswordMaxBytes {
 		return ErrPasswordTooLong
+	}
+
+	var hasLetter, hasDigit bool
+	for _, r := range password {
+		switch {
+		case unicode.IsLetter(r):
+			hasLetter = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		}
+	}
+	if !hasLetter || !hasDigit {
+		return ErrPasswordNeedsLetterAndNumber
+	}
+
+	if strings.EqualFold(password, strings.TrimSpace(username)) {
+		return ErrPasswordEqualsUsername
 	}
 	return nil
 }
