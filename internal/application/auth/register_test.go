@@ -93,6 +93,10 @@ func TestRegister_Erros(t *testing.T) {
 		{"senha curta", func(in *auth.RegisterInput) { in.Password = "1234567" }, auth.ErrPasswordTooShort},
 		{"senha longa demais", func(in *auth.RegisterInput) { in.Password = strings.Repeat("a", 73) }, auth.ErrPasswordTooLong},
 		{"e-mail inválido (erro de domínio propaga)", func(in *auth.RegisterInput) { in.Email = "invalido" }, user.ErrEmailInvalid},
+		{"senha sem números", func(in *auth.RegisterInput) { in.Password = "somenteletras" }, auth.ErrPasswordNeedsLetterAndNumber},
+		{"senha sem letras", func(in *auth.RegisterInput) { in.Password = "123456789" }, auth.ErrPasswordNeedsLetterAndNumber},
+		{"senha igual ao username", func(in *auth.RegisterInput) { in.Username = "mfcbentes1"; in.Password = "mfcbentes1" }, auth.ErrPasswordEqualsUsername},
+		{"senha igual ao username (maiúsculas)", func(in *auth.RegisterInput) { in.Username = "mfcbentes1"; in.Password = "MFCBentes1" }, auth.ErrPasswordEqualsUsername},
 	}
 
 	for _, tt := range tests {
