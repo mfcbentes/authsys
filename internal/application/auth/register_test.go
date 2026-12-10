@@ -146,3 +146,5 @@ func (r *fakeRepo) FindByUsername(_ context.Context, username string) (*user.Use
 	}
 	return u, nil
 }
+
+func (fakeHasher) Compare(hash, plain string) (bool, error) { return hash == "hashed:"+plain, nil }
