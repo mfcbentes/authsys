@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/mfcbentes/authsys/internal/adapter/hasher"
 	"github.com/mfcbentes/authsys/internal/adapter/httpapi"
 	"github.com/mfcbentes/authsys/internal/adapter/sqlite"
+	"github.com/mfcbentes/authsys/internal/adapter/token"
 	"github.com/mfcbentes/authsys/internal/application/auth"
 )
 
@@ -43,11 +45,20 @@ func run() error {
 	userRepo := sqlite.NewUserRepository(db)
 	pwHasher := hasher.NewBcrypt(bcrypt.DefaultCost)
 
-	// Caso de uso
+	jwtIssuer, err := token.NewJWTIssuer([]byte(os.Getenv("JWT_SECRET")), "authsys", 15*time.Minute)
+	if err != nil {
+		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
+	}
+
+	// Casos de uso
 	registerSvc := auth.NewRegisterService(userRepo, pwHasher, log)
+	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, jwtIssuer, log)
+	if err != nil {
+		return err
+	}
 
 	// Adaptador primário
-	router := httpapi.NewRouter(log, registerSvc)
+	router := httpapi.NewRouter(log, httpapi.Services{Register: registerSvc, Login: loginSvc})
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),

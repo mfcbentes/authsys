@@ -138,3 +138,13 @@ func TestRegister_Duplicidade(t *testing.T) {
 		}
 	})
 }
+
+func (r *fakeRepo) FindByUsername(_ context.Context, username string) (*user.User, error) {
+	u, ok := r.byUsername[username]
+	if !ok {
+		return nil, user.ErrNotFound
+	}
+	return u, nil
+}
+
+func (fakeHasher) Compare(hash, plain string) (bool, error) { return hash == "hashed:"+plain, nil }

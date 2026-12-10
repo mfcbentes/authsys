@@ -7,18 +7,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func NewRouter(log *slog.Logger, register Registerer) *gin.Engine {
-	r := gin.New() // sem middlewares embutidos: escolhemos os nossos
+// Services reúne os casos de uso expostos via HTTP.
+type Services struct {
+	Register Registerer
+	Login    Authenticator
+}
+
+func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
+	r := gin.New()
 	r.Use(gin.Recovery(), requestLogger(log))
 
-	// Útil para Docker/Kubernetes verificarem se o serviço está vivo.
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
 	v1 := r.Group("/api/v1")
 	{
-		v1.POST("/auth/register", NewRegisterHandler(register).Handle)
+		v1.POST("/auth/register", NewRegisterHandler(svc.Register).Handle)
+		v1.POST("/auth/login", NewLoginHandler(svc.Login).Handle)
 	}
 
 	return r
