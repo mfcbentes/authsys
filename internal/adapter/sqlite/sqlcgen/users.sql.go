@@ -35,3 +35,23 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (int64, 
 	err := row.Scan(&id)
 	return id, err
 }
+
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT id, full_name, person_code, username, email, password_hash
+FROM users
+WHERE username = ?
+`
+
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.FullName,
+		&i.PersonCode,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+	)
+	return i, err
+}
