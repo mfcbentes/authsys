@@ -97,3 +97,30 @@ func TestUserRepository_Create_PersonCodeForaDoIntervalo(t *testing.T) {
 		t.Fatal("esperava erro para código acima de MaxInt64")
 	}
 }
+
+func TestUserRepository_FindByUsername(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+	ctx := context.Background()
+
+	created := newDomainUser(t, "mfcbentes", "mfc@mail.com")
+	if err := repo.Create(ctx, created); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.FindByUsername(ctx, "mfcbentes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != created.ID || got.PersonCode != 26 || got.PasswordHash != "hash" {
+		t.Fatalf("usuário recuperado difere do criado: %+v", got)
+	}
+}
+
+func TestUserRepository_FindByUsername_NaoEncontrado(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+
+	_, err := repo.FindByUsername(context.Background(), "fantasma")
+	if !errors.Is(err, user.ErrNotFound) {
+		t.Fatalf("esperava ErrNotFound, obtive %v", err)
+	}
+}

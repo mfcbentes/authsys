@@ -47,6 +47,25 @@ func (r *UserRepository) Create(ctx context.Context, u *user.User) error {
 	return nil
 }
 
+func (r *UserRepository) FindByUsername(ctx context.Context, username string) (*user.User, error) {
+	row, err := r.q.GetUserByUsername(ctx, username)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, user.ErrNotFound // tradução: erro do database/sql → erro de domínio
+		}
+		return nil, fmt.Errorf("buscando usuário por username: %w", err)
+	}
+
+	return &user.User{
+		ID:           uint64(row.ID),
+		FullName:     row.FullName,
+		PersonCode:   uint64(row.PersonCode),
+		Username:     row.Username,
+		Email:        row.Email,
+		PasswordHash: row.PasswordHash,
+	}, nil
+}
+
 // translateError converte erros do driver em erros do domínio.
 func translateError(err error) error {
 	var sqliteErr *msqlite.Error
