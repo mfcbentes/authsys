@@ -22,7 +22,7 @@ var (
 
 // User é a entidade central do domínio.
 type User struct {
-	ID           uint
+	ID           uint64
 	FullName     string
 	PersonCode   uint64 // vínculo futuro com Pessoa
 	Username     string // Único (a unicidade é garantida pelo banco/repositório)
