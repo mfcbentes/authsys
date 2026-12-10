@@ -36,6 +36,7 @@ func TestNewUser(t *testing.T) {
 		{"username com 15 (limite)", func(p *user.NewUserParams) { p.Username = strings.Repeat("a", user.UsernameMaxLen) }, nil},
 		{"username com 16 (excede)", func(p *user.NewUserParams) { p.Username = strings.Repeat("a", user.UsernameMaxLen+1) }, user.ErrUsernameInvalid},
 		{"username com 3 (limite)", func(p *user.NewUserParams) { p.Username = strings.Repeat("a", user.UsernameMinLen) }, nil},
+		{"username com 2 (abaixo do limite)", func(p *user.NewUserParams) { p.Username = strings.Repeat("a", user.UsernameMinLen-1) }, user.ErrUsernameInvalid},
 	}
 
 	for _, tt := range tests {
