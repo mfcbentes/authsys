@@ -1,13 +1,15 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"time"
 )
 
 var (
-	ErrInvalidToken = errors.New("token inválido")
-	ErrTokenExpired = errors.New("token expirado")
+	ErrInvalidToken        = errors.New("token inválido")
+	ErrTokenExpired        = errors.New("token expirado")
+	ErrInvalidRefreshToken = errors.New("refresh token inválido ou expirado")
 )
 
 type PasswordHasher interface {
@@ -37,4 +39,20 @@ type AccessClaims struct {
 // Só devolve ErrTokenExpired ou ErrInvalidToken.
 type TokenVerifier interface {
 	VerifyAccessToken(raw string) (AccessClaims, error)
+}
+
+// IssuedRefreshToken é o refresh token em texto puro, devolvido UMA vez ao cliente.
+type IssuedRefreshToken struct {
+	Value     string
+	ExpiresAt time.Time
+}
+
+type TokenPair struct {
+	Access  AccessToken
+	Refresh IssuedRefreshToken
+}
+
+// SessionStarter é a porta que o Login usa para abrir uma sessão.
+type SessionStarter interface {
+	Start(ctx context.Context, userID uint64) (*TokenPair, error)
 }

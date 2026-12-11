@@ -14,6 +14,8 @@ type Services struct {
 	Login    Authenticator
 	Profile  ProfileReader
 	Verifier auth.TokenVerifier
+	Refresh  Refresher
+	Logout   SessionCloser
 }
 
 func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
@@ -28,6 +30,8 @@ func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
 	{
 		v1.POST("/auth/register", NewRegisterHandler(svc.Register).Handle)
 		v1.POST("/auth/login", NewLoginHandler(svc.Login).Handle)
+		v1.POST("/auth/refresh", NewRefreshHandler(svc.Refresh).Handle)
+		v1.POST("/auth/logout", NewLogoutHandler(svc.Logout).Handle)
 		// Tudo registrado neste grupo exige token válido.
 		protected := v1.Group("", requireAuth(svc.Verifier))
 		protected.GET("/me", NewMeHandler(svc.Profile).Handle)

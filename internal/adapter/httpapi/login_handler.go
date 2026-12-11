@@ -19,10 +19,23 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
-type LoginResponse struct {
-	AccessToken string    `json:"access_token"`
-	TokenType   string    `json:"token_type"`
-	ExpiresAt   time.Time `json:"expires_at"`
+// TokenResponse é o contrato de saída de login e refresh.
+type TokenResponse struct {
+	AccessToken      string    `json:"access_token"`
+	TokenType        string    `json:"token_type"`
+	ExpiresAt        time.Time `json:"expires_at"`
+	RefreshToken     string    `json:"refresh_token"`
+	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
+}
+
+func newTokenResponse(p *auth.TokenPair) TokenResponse {
+	return TokenResponse{
+		AccessToken:      p.Access.Value,
+		TokenType:        "Bearer",
+		ExpiresAt:        p.Access.ExpiresAt,
+		RefreshToken:     p.Refresh.Value,
+		RefreshExpiresAt: p.Refresh.ExpiresAt,
+	}
 }
 
 type LoginHandler struct {
@@ -53,9 +66,5 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 
 	// Respostas com credenciais nunca devem ser guardadas em cache.
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, LoginResponse{
-		AccessToken: res.AccessToken.Value,
-		TokenType:   "Bearer",
-		ExpiresAt:   res.AccessToken.ExpiresAt,
-	})
+	c.JSON(http.StatusOK, newTokenResponse(&res.Tokens))
 }

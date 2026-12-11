@@ -39,9 +39,10 @@ func postLogin(t *testing.T, f *fakeAuthenticator, body string) *httptest.Respon
 const loginBody = `{"username":"mfcbentes","password":"senha-segura-123"}`
 
 func TestLogin_Sucesso(t *testing.T) {
-	f := &fakeAuthenticator{result: &auth.LoginResult{
-		AccessToken: auth.AccessToken{Value: "abc.def.ghi", ExpiresAt: time.Unix(2_000_000_000, 0).UTC()},
-	}}
+	f := &fakeAuthenticator{result: &auth.LoginResult{Tokens: auth.TokenPair{
+		Access:  auth.AccessToken{Value: "abc.def.ghi", ExpiresAt: time.Unix(2_000_000_000, 0).UTC()},
+		Refresh: auth.IssuedRefreshToken{Value: "refresh-opaco", ExpiresAt: time.Unix(2_100_000_000, 0).UTC()},
+	}}}
 
 	rec := postLogin(t, f, loginBody)
 
@@ -52,11 +53,11 @@ func TestLogin_Sucesso(t *testing.T) {
 		t.Error("resposta com token deve ter Cache-Control: no-store")
 	}
 
-	var resp httpapi.LoginResponse
+	var resp httpapi.TokenResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp.AccessToken != "abc.def.ghi" || resp.TokenType != "Bearer" {
+	if resp.AccessToken != "abc.def.ghi" || resp.TokenType != "Bearer" || resp.RefreshToken != "refresh-opaco" {
 		t.Fatalf("resposta inesperada: %+v", resp)
 	}
 }

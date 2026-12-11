@@ -4,6 +4,20 @@
 
 package sqlcgen
 
+import (
+	"database/sql"
+)
+
+type RefreshToken struct {
+	ID        int64
+	UserID    int64
+	FamilyID  string
+	TokenHash string
+	ExpiresAt int64
+	CreatedAt int64
+	RevokedAt sql.NullInt64
+}
+
 type User struct {
 	ID           int64
 	FullName     string
