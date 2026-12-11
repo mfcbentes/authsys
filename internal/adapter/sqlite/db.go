@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
+	"strings"
 
 	_ "modernc.org/sqlite" // registra o driver "sqlite"
 )
@@ -15,8 +16,8 @@ import (
 var migrationsFS embed.FS
 
 // Open abre o banco SQLite em dsn e aplica as migrations.
-func Open(ctx context.Context, dsn string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", dsn)
+func Open(ctx context.Context, path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, fmt.Errorf("abrindo sqlite: %w", err)
 	}
@@ -31,6 +32,15 @@ func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 		return nil, err
 	}
 	return db, nil
+}
+
+// dsn acrescenta PRAGMAs que o driver executa em TODA conexão do pool.
+func dsn(path string) string {
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {
