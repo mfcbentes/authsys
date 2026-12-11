@@ -48,7 +48,7 @@ func (brokenRepo) FindByUsername(context.Context, string) (*user.User, error) {
 func newLoginService(t *testing.T, repo user.Repository, h auth.PasswordHasher) *auth.LoginService {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := auth.NewLoginService(repo, h, fakeTokens{}, log)
+	svc, err := auth.NewLoginService(repo, h, fakeStarter{}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestLogin_Sucesso(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.AccessToken.Value != "token-1" || res.User.Username != "mfcbentes" {
+	if res.Tokens.Access.Value != "token-1" || res.User.Username != "mfcbentes" {
 		t.Fatalf("resultado inesperado: %+v", res)
 	}
 }
@@ -136,4 +136,13 @@ func TestLogin_FalhaDeInfraNaoViraCredencialInvalida(t *testing.T) {
 
 func (brokenRepo) FindByID(context.Context, uint64) (*user.User, error) {
 	return nil, errors.New("disk I/O error")
+}
+
+type fakeStarter struct{}
+
+func (fakeStarter) Start(_ context.Context, userID uint64) (*auth.TokenPair, error) {
+	return &auth.TokenPair{
+		Access:  auth.AccessToken{Value: fmt.Sprintf("token-%d", userID), ExpiresAt: time.Unix(1_000_000, 0)},
+		Refresh: auth.IssuedRefreshToken{Value: fmt.Sprintf("refresh-%d", userID), ExpiresAt: time.Unix(2_000_000, 0)},
+	}, nil
 }

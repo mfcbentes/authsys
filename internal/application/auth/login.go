@@ -20,19 +20,19 @@ type LoginInput struct {
 }
 
 type LoginResult struct {
-	User        *user.User
-	AccessToken AccessToken
+	User   *user.User
+	Tokens TokenPair
 }
 
 type LoginService struct {
 	users     user.Repository
 	hasher    PasswordHasher
-	tokens    TokenIssuer
+	sessions  SessionStarter // ← no lugar de TokenIssuer
 	log       *slog.Logger
-	dummyHash string // hash descartável para igualar o tempo de resposta
+	dummyHash string
 }
 
-func NewLoginService(users user.Repository, hasher PasswordHasher, tokens TokenIssuer, log *slog.Logger) (*LoginService, error) {
+func NewLoginService(users user.Repository, hasher PasswordHasher, sessions SessionStarter, log *slog.Logger) (*LoginService, error) {
 	dummy, err := hasher.Hash("senha-descartavel-para-timing")
 	if err != nil {
 		return nil, fmt.Errorf("gerando hash descartável: %w", err)
@@ -40,7 +40,7 @@ func NewLoginService(users user.Repository, hasher PasswordHasher, tokens TokenI
 	return &LoginService{
 		users:     users,
 		hasher:    hasher,
-		tokens:    tokens,
+		sessions:  sessions,
 		log:       log.With(slog.String("layer", "service")),
 		dummyHash: dummy,
 	}, nil
@@ -74,11 +74,11 @@ func (s *LoginService) Execute(ctx context.Context, in LoginInput) (*LoginResult
 		return nil, ErrInvalidCredentials
 	}
 
-	token, err := s.tokens.IssueAccessToken(u.ID)
+	tokens, err := s.sessions.Start(ctx, u.ID)
 	if err != nil {
 		return nil, fmt.Errorf("emitindo token: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "login realizado", slog.Uint64("user_id", u.ID))
-	return &LoginResult{User: u, AccessToken: token}, nil
+	return &LoginResult{User: u, Tokens: *tokens}, nil
 }

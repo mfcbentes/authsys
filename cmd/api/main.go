@@ -55,8 +55,19 @@ func run() error {
 		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
 	}
 
+	refreshTTL, err := time.ParseDuration(env("REFRESH_TTL", "168h")) // 7 dias
+	if err != nil {
+		return fmt.Errorf("REFRESH_TTL inválido (use horas, ex.: 168h): %w", err)
+	}
+
+	sessionRepo := sqlite.NewSessionRepository(db)
+	sessionSvc, err := auth.NewSessionService(jwtSvc, sessionRepo, refreshTTL, time.Now, log)
+	if err != nil {
+		return err
+	}
+
 	registerSvc := auth.NewRegisterService(userRepo, pwHasher, log)
-	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, jwtSvc, log)
+	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, sessionSvc, log)
 	if err != nil {
 		return err
 	}
@@ -66,7 +77,9 @@ func run() error {
 		Register: registerSvc,
 		Login:    loginSvc,
 		Profile:  profileSvc,
-		Verifier: jwtSvc, // o mesmo objeto emite e verifica
+		Verifier: jwtSvc,
+		Refresh:  sessionSvc,
+		Logout:   sessionSvc,
 	})
 
 	srv := &http.Server{
