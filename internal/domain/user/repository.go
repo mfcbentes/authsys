@@ -18,4 +18,6 @@ type Repository interface {
 	Create(ctx context.Context, u *User) error
 	// FindByUsername devolve ErrNotFound quando não existe.
 	FindByUsername(ctx context.Context, username string) (*User, error)
+	// FindByID devolve ErrNotFound quando não existe.
+	FindByID(ctx context.Context, id uint64) (*User, error)
 }
