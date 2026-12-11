@@ -133,3 +133,7 @@ func TestLogin_FalhaDeInfraNaoViraCredencialInvalida(t *testing.T) {
 		t.Fatalf("falha de infraestrutura deveria ser erro interno, obtive %v", err)
 	}
 }
+
+func (brokenRepo) FindByID(context.Context, uint64) (*user.User, error) {
+	return nil, errors.New("disk I/O error")
+}
