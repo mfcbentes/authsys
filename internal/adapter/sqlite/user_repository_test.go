@@ -124,3 +124,31 @@ func TestUserRepository_FindByUsername_NaoEncontrado(t *testing.T) {
 		t.Fatalf("esperava ErrNotFound, obtive %v", err)
 	}
 }
+
+func TestUserRepository_FindByID(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+	ctx := context.Background()
+
+	created := newDomainUser(t, "mfcbentes", "mfc@mail.com")
+	if err := repo.Create(ctx, created); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.FindByID(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Username != "mfcbentes" || got.PasswordHash != "hash" {
+		t.Fatalf("usuário recuperado difere do criado: %+v", got)
+	}
+}
+
+func TestUserRepository_FindByID_NaoEncontrado(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+
+	for _, id := range []uint64{999, math.MaxUint64} {
+		if _, err := repo.FindByID(context.Background(), id); !errors.Is(err, user.ErrNotFound) {
+			t.Fatalf("id %d: esperava ErrNotFound, obtive %v", id, err)
+		}
+	}
+}

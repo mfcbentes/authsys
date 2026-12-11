@@ -1,7 +1,13 @@
 package auth
 
 import (
+	"errors"
 	"time"
+)
+
+var (
+	ErrInvalidToken = errors.New("token inválido")
+	ErrTokenExpired = errors.New("token expirado")
 )
 
 type PasswordHasher interface {
@@ -20,4 +26,15 @@ type AccessToken struct {
 // TokenIssuer é a porta de saída para emissão de tokens.
 type TokenIssuer interface {
 	IssueAccessToken(userID uint64) (AccessToken, error)
+}
+
+// AccessClaims é o que o sistema extrai de um token válido.
+type AccessClaims struct {
+	UserID uint64
+}
+
+// TokenVerifier é a porta de entrada de tokens: valida e devolve as claims.
+// Só devolve ErrTokenExpired ou ErrInvalidToken.
+type TokenVerifier interface {
+	VerifyAccessToken(raw string) (AccessClaims, error)
 }

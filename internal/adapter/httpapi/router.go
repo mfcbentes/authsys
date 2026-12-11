@@ -5,12 +5,15 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mfcbentes/authsys/internal/application/auth"
 )
 
 // Services reúne os casos de uso expostos via HTTP.
 type Services struct {
 	Register Registerer
 	Login    Authenticator
+	Profile  ProfileReader
+	Verifier auth.TokenVerifier
 }
 
 func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
@@ -25,6 +28,9 @@ func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
 	{
 		v1.POST("/auth/register", NewRegisterHandler(svc.Register).Handle)
 		v1.POST("/auth/login", NewLoginHandler(svc.Login).Handle)
+		// Tudo registrado neste grupo exige token válido.
+		protected := v1.Group("", requireAuth(svc.Verifier))
+		protected.GET("/me", NewMeHandler(svc.Profile).Handle)
 	}
 
 	return r

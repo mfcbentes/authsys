@@ -56,14 +56,7 @@ func (r *UserRepository) FindByUsername(ctx context.Context, username string) (*
 		return nil, fmt.Errorf("buscando usuário por username: %w", err)
 	}
 
-	return &user.User{
-		ID:           uint64(row.ID),
-		FullName:     row.FullName,
-		PersonCode:   uint64(row.PersonCode),
-		Username:     row.Username,
-		Email:        row.Email,
-		PasswordHash: row.PasswordHash,
-	}, nil
+	return toDomain(row), nil
 }
 
 // translateError converte erros do driver em erros do domínio.
@@ -82,5 +75,31 @@ func translateError(err error) error {
 		return user.ErrEmailTaken
 	default:
 		return err
+	}
+}
+
+func (r *UserRepository) FindByID(ctx context.Context, id uint64) (*user.User, error) {
+	if id > math.MaxInt64 {
+		return nil, user.ErrNotFound // nenhum id desse tamanho existe no banco
+	}
+
+	row, err := r.q.GetUserByID(ctx, int64(id))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, user.ErrNotFound
+		}
+		return nil, fmt.Errorf("buscando usuário por id: %w", err)
+	}
+	return toDomain(row), nil
+}
+
+func toDomain(row sqlcgen.User) *user.User {
+	return &user.User{
+		ID:           uint64(row.ID),
+		FullName:     row.FullName,
+		PersonCode:   uint64(row.PersonCode),
+		Username:     row.Username,
+		Email:        row.Email,
+		PasswordHash: row.PasswordHash,
 	}
 }

@@ -45,20 +45,29 @@ func run() error {
 	userRepo := sqlite.NewUserRepository(db)
 	pwHasher := hasher.NewBcrypt(bcrypt.DefaultCost)
 
-	jwtIssuer, err := token.NewJWTIssuer([]byte(os.Getenv("JWT_SECRET")), "authsys", 15*time.Minute)
+	ttl, err := time.ParseDuration(env("JWT_TTL", "15m"))
+	if err != nil {
+		return fmt.Errorf("JWT_TTL inválido (ex.: 15m, 30s): %w", err)
+	}
+
+	jwtSvc, err := token.NewJWT([]byte(os.Getenv("JWT_SECRET")), "authsys", ttl)
 	if err != nil {
 		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
 	}
 
-	// Casos de uso
 	registerSvc := auth.NewRegisterService(userRepo, pwHasher, log)
-	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, jwtIssuer, log)
+	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, jwtSvc, log)
 	if err != nil {
 		return err
 	}
+	profileSvc := auth.NewProfileService(userRepo)
 
-	// Adaptador primário
-	router := httpapi.NewRouter(log, httpapi.Services{Register: registerSvc, Login: loginSvc})
+	router := httpapi.NewRouter(log, httpapi.Services{
+		Register: registerSvc,
+		Login:    loginSvc,
+		Profile:  profileSvc,
+		Verifier: jwtSvc, // o mesmo objeto emite e verifica
+	})
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),

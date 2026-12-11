@@ -148,3 +148,12 @@ func (r *fakeRepo) FindByUsername(_ context.Context, username string) (*user.Use
 }
 
 func (fakeHasher) Compare(hash, plain string) (bool, error) { return hash == "hashed:"+plain, nil }
+
+func (r *fakeRepo) FindByID(_ context.Context, id uint64) (*user.User, error) {
+	for _, u := range r.byUsername {
+		if u.ID == id {
+			return u, nil
+		}
+	}
+	return nil, user.ErrNotFound
+}

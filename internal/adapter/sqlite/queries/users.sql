@@ -7,3 +7,8 @@ RETURNING id;
 SELECT id, full_name, person_code, username, email, password_hash
 FROM users
 WHERE username = ?;
+
+-- name: GetUserByID :one
+SELECT id, full_name, person_code, username, email, password_hash
+FROM users
+WHERE id = ?;
