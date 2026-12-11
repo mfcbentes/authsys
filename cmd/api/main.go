@@ -45,7 +45,7 @@ func run() error {
 	userRepo := sqlite.NewUserRepository(db)
 	pwHasher := hasher.NewBcrypt(bcrypt.DefaultCost)
 
-	jwtIssuer, err := token.NewJWTIssuer([]byte(os.Getenv("JWT_SECRET")), "authsys", 15*time.Minute)
+	jwtIssuer, err := token.NewJWT([]byte(os.Getenv("JWT_SECRET")), "authsys", 15*time.Minute)
 	if err != nil {
 		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
 	}
