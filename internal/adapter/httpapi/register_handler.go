@@ -28,6 +28,16 @@ type RegisterRequest struct {
 	Password   string `json:"password"`
 }
 
+func newUserResponse(u *user.User) UserResponse {
+	return UserResponse{
+		ID:         u.ID,
+		FullName:   u.FullName,
+		PersonCode: u.PersonCode,
+		Username:   u.Username,
+		Email:      u.Email,
+	}
+}
+
 // UserResponse é o contrato JSON de saída. Note: sem senha, sem hash.
 type UserResponse struct {
 	ID         uint64 `json:"id"`
@@ -67,11 +77,5 @@ func (h *RegisterHandler) Handle(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, UserResponse{
-		ID:         u.ID,
-		FullName:   u.FullName,
-		PersonCode: u.PersonCode,
-		Username:   u.Username,
-		Email:      u.Email,
-	})
+	c.JSON(http.StatusCreated, newUserResponse(u))
 }
