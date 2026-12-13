@@ -169,3 +169,66 @@ func TestSessionRepository_RevokeFamily(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionRepository_DeleteByUser(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	users := sqlite.NewUserRepository(db)
+	repo := sqlite.NewSessionRepository(db)
+
+	ana := newDomainUser(t, "ana", "ana@mail.com")
+	beto := newDomainUser(t, "beto", "beto@mail.com")
+	for _, u := range []*user.User{ana, beto} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tok := range []*session.RefreshToken{
+		newRefresh(ana.ID, "fam-a", "a1"),
+		newRefresh(ana.ID, "fam-b", "a2"),
+		newRefresh(beto.ID, "fam-c", "b1"),
+	} {
+		if err := repo.Create(ctx, tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := repo.DeleteByUser(ctx, ana.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, hash := range []string{"a1", "a2"} {
+		if _, err := repo.FindByHash(ctx, hash); !errors.Is(err, session.ErrNotFound) {
+			t.Errorf("token %q deveria ter sido removido (err=%v)", hash, err)
+		}
+	}
+	if _, err := repo.FindByHash(ctx, "b1"); err != nil {
+		t.Errorf("token de outro usuário não pode ser afetado: %v", err)
+	}
+}
+
+func TestSessionRepository_DeleteExpired(t *testing.T) {
+	repo, u := newSessionFixture(t)
+	ctx := context.Background()
+
+	soon := newRefresh(u.ID, "fam-1", "soon")
+	soon.ExpiresAt = t0.Add(time.Hour)
+	later := newRefresh(u.ID, "fam-2", "later")
+	later.ExpiresAt = t0.Add(10 * time.Hour)
+	for _, tok := range []*session.RefreshToken{soon, later} {
+		if err := repo.Create(ctx, tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	n, err := repo.DeleteExpired(ctx, t0.Add(2*time.Hour))
+	if err != nil || n != 1 {
+		t.Fatalf("esperava 1 removido sem erro; obtive n=%d err=%v", n, err)
+	}
+	if _, err := repo.FindByHash(ctx, "soon"); !errors.Is(err, session.ErrNotFound) {
+		t.Error("token vencido deveria ter sido removido")
+	}
+	if _, err := repo.FindByHash(ctx, "later"); err != nil {
+		t.Errorf("token vigente deve permanecer: %v", err)
+	}
+}

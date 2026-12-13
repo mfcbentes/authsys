@@ -23,4 +23,10 @@ type Repository interface {
 
 	// RevokeFamily revoga todos os tokens ainda ativos da família.
 	RevokeFamily(ctx context.Context, familyID string, now time.Time) error
+
+	// DeleteByUser encerra TODAS as sessões do usuário, removendo seus tokens.
+	DeleteByUser(ctx context.Context, userID uint64) error
+
+	// DeleteExpired remove os tokens vencidos antes de now e devolve quantos foram.
+	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }

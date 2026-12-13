@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/mfcbentes/authsys/internal/adapter/sqlite/sqlcgen"
@@ -110,4 +111,22 @@ func toSession(row sqlcgen.RefreshToken) *session.RefreshToken {
 		t.RevokedAt = &revoked
 	}
 	return t
+}
+
+func (r *SessionRepository) DeleteByUser(ctx context.Context, userID uint64) error {
+	if userID > math.MaxInt64 {
+		return nil // nenhum registro pode existir para esse id
+	}
+	if err := r.q.DeleteRefreshTokensByUser(ctx, int64(userID)); err != nil {
+		return fmt.Errorf("encerrando sessões do usuário: %w", err)
+	}
+	return nil
+}
+
+func (r *SessionRepository) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
+	n, err := r.q.DeleteExpiredRefreshTokens(ctx, now.Unix())
+	if err != nil {
+		return 0, fmt.Errorf("removendo refresh tokens expirados: %w", err)
+	}
+	return n, nil
 }
