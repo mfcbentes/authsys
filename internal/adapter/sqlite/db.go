@@ -6,9 +6,9 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
-	"sort"
 	"strings"
 
+	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // registra o driver "sqlite"
 )
 
@@ -44,20 +44,20 @@ func dsn(path string) string {
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {
-	files, err := fs.Glob(migrationsFS, "migrations/*.sql")
+	// O goose espera os arquivos na raiz do FS; fs.Sub "entra" na pasta migrations.
+	fsys, err := fs.Sub(migrationsFS, "migrations")
 	if err != nil {
-		return err
+		return fmt.Errorf("localizando migrations embutidas: %w", err)
 	}
-	sort.Strings(files) // 001_, 002_... na ordem
 
-	for _, f := range files {
-		content, err := migrationsFS.ReadFile(f)
-		if err != nil {
-			return err
-		}
-		if _, err := db.ExecContext(ctx, string(content)); err != nil {
-			return fmt.Errorf("aplicando %s: %w", f, err)
-		}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, fsys)
+	if err != nil {
+		return fmt.Errorf("criando provider de migrations: %w", err)
+	}
+
+	// Aplica somente as migrations pendentes, em ordem de versão.
+	if _, err := provider.Up(ctx); err != nil {
+		return fmt.Errorf("aplicando migrations: %w", err)
 	}
 	return nil
 }
