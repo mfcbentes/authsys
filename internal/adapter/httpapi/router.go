@@ -10,12 +10,13 @@ import (
 
 // Services reúne os casos de uso expostos via HTTP.
 type Services struct {
-	Register Registerer
-	Login    Authenticator
-	Profile  ProfileReader
-	Verifier auth.TokenVerifier
-	Refresh  Refresher
-	Logout   SessionCloser
+	Register        Registerer
+	Login           Authenticator
+	Profile         ProfileReader
+	Verifier        auth.TokenVerifier
+	Refresh         Refresher
+	Logout          SessionCloser
+	PasswordChanger PasswordChanger
 }
 
 func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
@@ -35,6 +36,7 @@ func NewRouter(log *slog.Logger, svc Services) *gin.Engine {
 		// Tudo registrado neste grupo exige token válido.
 		protected := v1.Group("", requireAuth(svc.Verifier))
 		protected.GET("/me", NewMeHandler(svc.Profile).Handle)
+		protected.PUT("/me/password", NewChangePasswordHandler(svc.PasswordChanger).Handle)
 	}
 
 	return r

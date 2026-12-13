@@ -42,6 +42,9 @@ var knownErrors = []struct {
 	{auth.ErrInvalidCredentials, http.StatusUnauthorized, "invalid_credentials"},
 	{auth.ErrInvalidToken, http.StatusUnauthorized, "invalid_token"},
 	{auth.ErrInvalidRefreshToken, http.StatusUnauthorized, "invalid_refresh_token"},
+	{auth.ErrAccountInactive, http.StatusForbidden, "account_inactive"},
+	{auth.ErrCurrentPasswordInvalid, http.StatusUnprocessableEntity, "current_password_invalid"},
+	{auth.ErrPasswordUnchanged, http.StatusUnprocessableEntity, "password_unchanged"},
 }
 
 func writeUseCaseError(c *gin.Context, err error) {

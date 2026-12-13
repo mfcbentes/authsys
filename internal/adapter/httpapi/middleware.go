@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -33,4 +34,15 @@ func requestLogger(log *slog.Logger) gin.HandlerFunc {
 
 		log.LogAttrs(c.Request.Context(), level, "requisição http", attrs...)
 	}
+}
+
+// requireUserID devolve o ID autenticado. Se faltar, o erro é NOSSO (rota protegida
+// registrada sem requireAuth), então responde 500.
+func requireUserID(c *gin.Context) (uint64, bool) {
+	id, ok := currentUserID(c)
+	if !ok {
+		_ = c.Error(errors.New("handler protegido executado sem requireAuth"))
+		writeError(c, http.StatusInternalServerError, "internal_error", "erro interno do servidor")
+	}
+	return id, ok
 }
