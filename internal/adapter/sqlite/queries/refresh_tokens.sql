@@ -17,3 +17,9 @@ WHERE id = ? AND revoked_at IS NULL;
 UPDATE refresh_tokens
 SET revoked_at = ?
 WHERE family_id = ? AND revoked_at IS NULL;
+
+-- name: DeleteRefreshTokensByUser :exec
+DELETE FROM refresh_tokens WHERE user_id = ?;
+
+-- name: DeleteExpiredRefreshTokens :execrows
+DELETE FROM refresh_tokens WHERE expires_at < ?;

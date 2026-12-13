@@ -140,4 +140,10 @@ func TestOpen_AdotaBancoLegadoSemPerderDados(t *testing.T) {
 	if err != nil || hash != "hash-antigo" {
 		t.Fatalf("dados legados deveriam estar intactos (hash=%q, err=%v)", hash, err)
 	}
+
+	var active int
+	err = db.QueryRowContext(ctx, "SELECT active FROM users WHERE username = 'legado'").Scan(&active)
+	if err != nil || active != 1 {
+		t.Fatalf("usuário legado deveria nascer ativo (active=%d, err=%v)", active, err)
+	}
 }
