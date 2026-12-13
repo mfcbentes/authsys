@@ -1,0 +1,8 @@
+# Fim de linha LF no repositório e na cópia de trabalho, em qualquer sistema.
+* text=auto eol=lf
+
+# Binários nunca são convertidos.
+*.db   binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
