@@ -93,6 +93,43 @@ func (r *UserRepository) FindByID(ctx context.Context, id uint64) (*user.User, e
 	return toDomain(row), nil
 }
 
+func (r *UserRepository) SetActive(ctx context.Context, id uint64, active bool) error {
+	if id > math.MaxInt64 {
+		return user.ErrNotFound
+	}
+
+	n, err := r.q.SetUserActive(ctx, sqlcgen.SetUserActiveParams{Active: boolToInt(active), ID: int64(id)})
+	if err != nil {
+		return fmt.Errorf("alterando situação do usuário: %w", err)
+	}
+	if n == 0 {
+		return user.ErrNotFound
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdatePasswordHash(ctx context.Context, id uint64, hash string) error {
+	if id > math.MaxInt64 {
+		return user.ErrNotFound
+	}
+
+	n, err := r.q.UpdateUserPasswordHash(ctx, sqlcgen.UpdateUserPasswordHashParams{PasswordHash: hash, ID: int64(id)})
+	if err != nil {
+		return fmt.Errorf("atualizando hash da senha: %w", err)
+	}
+	if n == 0 {
+		return user.ErrNotFound
+	}
+	return nil
+}
+
+func boolToInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func toDomain(row sqlcgen.User) *user.User {
 	return &user.User{
 		ID:           uint64(row.ID),
@@ -101,5 +138,6 @@ func toDomain(row sqlcgen.User) *user.User {
 		Username:     row.Username,
 		Email:        row.Email,
 		PasswordHash: row.PasswordHash,
+		Active:       row.Active == 1, // SQLite não tem bool: 1 = ativo
 	}
 }

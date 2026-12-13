@@ -152,3 +152,57 @@ func TestUserRepository_FindByID_NaoEncontrado(t *testing.T) {
 		}
 	}
 }
+
+func TestUserRepository_SetActive(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+	ctx := context.Background()
+
+	u := newDomainUser(t, "mfcbentes", "mfc@mail.com")
+	if err := repo.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+
+	steps := []struct {
+		set  bool
+		want bool
+	}{{false, false}, {false, false}, {true, true}} // repetir inativação é idempotente
+
+	for _, s := range steps {
+		if err := repo.SetActive(ctx, u.ID, s.set); err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.FindByID(ctx, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Active != s.want {
+			t.Fatalf("Active esperado %v, obtido %v", s.want, got.Active)
+		}
+	}
+
+	if err := repo.SetActive(ctx, 999, false); !errors.Is(err, user.ErrNotFound) {
+		t.Fatalf("esperava ErrNotFound, obtive %v", err)
+	}
+}
+
+func TestUserRepository_UpdatePasswordHash(t *testing.T) {
+	repo := sqlite.NewUserRepository(newTestDB(t))
+	ctx := context.Background()
+
+	u := newDomainUser(t, "mfcbentes", "mfc@mail.com")
+	if err := repo.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.UpdatePasswordHash(ctx, u.ID, "novo-hash"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := repo.FindByID(ctx, u.ID)
+	if got.PasswordHash != "novo-hash" {
+		t.Fatalf("hash não foi atualizado: %q", got.PasswordHash)
+	}
+
+	if err := repo.UpdatePasswordHash(ctx, 999, "x"); !errors.Is(err, user.ErrNotFound) {
+		t.Fatalf("esperava ErrNotFound, obtive %v", err)
+	}
+}

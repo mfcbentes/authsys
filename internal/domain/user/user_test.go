@@ -69,3 +69,13 @@ func TestNewUser_NormalizaUsernameEEmail(t *testing.T) {
 		t.Fatalf("normalização falhou: %q / %q", u.Username, u.Email)
 	}
 }
+
+func TestNewUser_ComecaAtivo(t *testing.T) {
+	u, err := user.NewUser(validParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !u.Active {
+		t.Fatal("usuário novo deveria nascer ativo")
+	}
+}

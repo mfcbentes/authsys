@@ -28,6 +28,7 @@ type User struct {
 	Username     string // Único (a unicidade é garantida pelo banco/repositório)
 	PasswordHash string // NUNCA a senha em texto puro
 	Email        string
+	Active       bool // se o usuário está ativo ou desativado
 }
 
 // NewUserParams agrupa os dados de criação. Com campos nomeados,
@@ -38,6 +39,7 @@ type NewUserParams struct {
 	Username     string
 	Email        string
 	PasswordHash string
+	Active       bool
 }
 
 func NewUser(p NewUserParams) (*User, error) {
@@ -47,6 +49,7 @@ func NewUser(p NewUserParams) (*User, error) {
 		Username:     strings.ToLower(strings.TrimSpace(p.Username)),
 		Email:        strings.ToLower(strings.TrimSpace(p.Email)),
 		PasswordHash: p.PasswordHash,
+		Active:       true, // por padrão, o usuário nasce ativo
 	}
 
 	if err := u.validate(); err != nil {
