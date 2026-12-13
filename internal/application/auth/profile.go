@@ -26,5 +26,10 @@ func (s *ProfileService) Execute(ctx context.Context, userID uint64) (*user.User
 		}
 		return nil, fmt.Errorf("buscando usuário %d: %w", userID, err)
 	}
+
+	if !u.Active {
+		return nil, ErrInvalidToken // token válido de conta inativa: a sessão não vale
+	}
+
 	return u, nil
 }

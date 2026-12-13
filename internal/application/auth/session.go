@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mfcbentes/authsys/internal/domain/session"
+	"github.com/mfcbentes/authsys/internal/domain/user"
 )
 
 const refreshTokenBytes = 32 // 256 bits de aleatoriedade
@@ -21,18 +22,20 @@ var _ SessionStarter = (*SessionService)(nil)
 // SessionService gerencia o ciclo de vida das sessões: iniciar, renovar e encerrar.
 type SessionService struct {
 	tokens   TokenIssuer
+	users    user.Repository
 	sessions session.Repository
 	ttl      time.Duration
 	now      func() time.Time
 	log      *slog.Logger
 }
 
-func NewSessionService(tokens TokenIssuer, sessions session.Repository, refreshTTL time.Duration, now func() time.Time, log *slog.Logger) (*SessionService, error) {
+func NewSessionService(tokens TokenIssuer, users user.Repository, sessions session.Repository, refreshTTL time.Duration, now func() time.Time, log *slog.Logger) (*SessionService, error) {
 	if refreshTTL <= 0 {
 		return nil, errors.New("ttl do refresh token deve ser positivo")
 	}
 	return &SessionService{
 		tokens:   tokens,
+		users:    users,
 		sessions: sessions,
 		ttl:      refreshTTL,
 		now:      now,
@@ -74,6 +77,16 @@ func (s *SessionService) Refresh(ctx context.Context, raw string) (*TokenPair, e
 	}
 	if current.IsExpired(now) {
 		return nil, ErrInvalidRefreshToken
+	}
+
+	u, err := s.users.FindByID(ctx, current.UserID)
+	switch {
+	case err == nil && u.Active:
+		// segue
+	case err == nil, errors.Is(err, user.ErrNotFound):
+		return nil, ErrInvalidRefreshToken // conta inativa ou removida
+	default:
+		return nil, fmt.Errorf("verificando usuário: %w", err)
 	}
 
 	pair, err := s.issue(ctx, current.UserID, current.FamilyID, current)
@@ -153,4 +166,13 @@ func randomToken(n int) (string, error) {
 func hashToken(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
+}
+
+// PurgeExpired remove refresh tokens vencidos. Chamado periodicamente em segundo plano.
+func (s *SessionService) PurgeExpired(ctx context.Context) (int64, error) {
+	n, err := s.sessions.DeleteExpired(ctx, s.now())
+	if err != nil {
+		return 0, fmt.Errorf("removendo refresh tokens expirados: %w", err)
+	}
+	return n, nil
 }

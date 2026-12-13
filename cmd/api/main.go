@@ -31,7 +31,6 @@ func run() error {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	slog.SetDefault(log)
 
-	// ctx é cancelado quando o processo recebe Ctrl+C ou SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -43,43 +42,58 @@ func run() error {
 	defer db.Close()
 
 	userRepo := sqlite.NewUserRepository(db)
+	sessionRepo := sqlite.NewSessionRepository(db)
 	pwHasher := hasher.NewBcrypt(bcrypt.DefaultCost)
 
-	ttl, err := time.ParseDuration(env("JWT_TTL", "15m"))
+	accessTTL, err := time.ParseDuration(env("JWT_TTL", "15m"))
 	if err != nil {
 		return fmt.Errorf("JWT_TTL inválido (ex.: 15m, 30s): %w", err)
 	}
-
-	jwtSvc, err := token.NewJWT([]byte(os.Getenv("JWT_SECRET")), "authsys", ttl)
-	if err != nil {
-		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
-	}
-
 	refreshTTL, err := time.ParseDuration(env("REFRESH_TTL", "168h")) // 7 dias
 	if err != nil {
 		return fmt.Errorf("REFRESH_TTL inválido (use horas, ex.: 168h): %w", err)
 	}
 
-	sessionRepo := sqlite.NewSessionRepository(db)
-	sessionSvc, err := auth.NewSessionService(jwtSvc, sessionRepo, refreshTTL, time.Now, log)
+	jwtSvc, err := token.NewJWT([]byte(os.Getenv("JWT_SECRET")), "authsys", accessTTL)
+	if err != nil {
+		return fmt.Errorf("configurando JWT (defina JWT_SECRET com 32+ bytes): %w", err)
+	}
+
+	// Casos de uso
+	sessionSvc, err := auth.NewSessionService(jwtSvc, userRepo, sessionRepo, refreshTTL, time.Now, log)
 	if err != nil {
 		return err
 	}
-
 	registerSvc := auth.NewRegisterService(userRepo, pwHasher, log)
 	loginSvc, err := auth.NewLoginService(userRepo, pwHasher, sessionSvc, log)
 	if err != nil {
 		return err
 	}
 	profileSvc := auth.NewProfileService(userRepo)
+	passwordSvc := auth.NewChangePasswordService(userRepo, sessionRepo, pwHasher, log)
 
+	// Faxina em segundo plano. Registrado DEPOIS do defer db.Close(): os defer rodam em
+	// ordem inversa, então o janitor termina ANTES de o banco fechar.
+	janitorCtx, stopJanitor := context.WithCancel(ctx)
+	janitorDone := make(chan struct{})
+	go func() {
+		defer close(janitorDone)
+		runSessionJanitor(janitorCtx, log, sessionSvc, time.Hour)
+	}()
+	defer func() {
+		stopJanitor()
+		<-janitorDone
+	}()
+
+	// Adaptador primário
 	router := httpapi.NewRouter(log, httpapi.Services{
-		Register: registerSvc,
-		Login:    loginSvc,
-		Profile:  profileSvc,
-		Verifier: jwtSvc,
-		Refresh:  sessionSvc,
-		Logout:   sessionSvc,
+		Register:        registerSvc,
+		Login:           loginSvc,
+		Profile:         profileSvc,
+		Verifier:        jwtSvc,
+		Refresh:         sessionSvc,
+		Logout:          sessionSvc,
+		PasswordChanger: passwordSvc,
 	})
 
 	srv := &http.Server{
@@ -101,7 +115,6 @@ func run() error {
 		log.Info("sinal recebido, encerrando")
 	}
 
-	// Graceful shutdown: termina as requisições em andamento (até 10 s).
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {

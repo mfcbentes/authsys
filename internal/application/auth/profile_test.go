@@ -39,3 +39,13 @@ func TestProfile_FalhaDeInfraNaoViraTokenInvalido(t *testing.T) {
 		t.Fatalf("falha de infraestrutura deveria ser erro interno, obtive %v", err)
 	}
 }
+
+func TestProfile_UsuarioInativoViraTokenInvalido(t *testing.T) {
+	repo := seededRepo(t)
+	repo.byUsername["mfcbentes"].Active = false
+	svc := auth.NewProfileService(repo)
+
+	if _, err := svc.Execute(context.Background(), 1); !errors.Is(err, auth.ErrInvalidToken) {
+		t.Fatalf("esperava ErrInvalidToken, obtive %v", err)
+	}
+}

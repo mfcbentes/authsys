@@ -12,6 +12,7 @@ import (
 
 	"github.com/mfcbentes/authsys/internal/application/auth"
 	"github.com/mfcbentes/authsys/internal/domain/session"
+	"github.com/mfcbentes/authsys/internal/domain/user"
 )
 
 // ---- Fakes ----
@@ -90,9 +91,9 @@ func newClock() *fakeClock {
 	return &fakeClock{t: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
 }
 
-func newSessionService(t *testing.T, repo session.Repository, clock *fakeClock) *auth.SessionService {
+func newSessionService(t *testing.T, users user.Repository, sessions session.Repository, clock *fakeClock) *auth.SessionService {
 	t.Helper()
-	svc, err := auth.NewSessionService(fakeTokens{}, repo, 7*24*time.Hour, clock.Now,
+	svc, err := auth.NewSessionService(fakeTokens{}, users, sessions, 7*24*time.Hour, clock.Now,
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -104,9 +105,9 @@ func newSessionService(t *testing.T, repo session.Repository, clock *fakeClock) 
 
 func TestSession_StartGuardaApenasOHash(t *testing.T) {
 	repo := newFakeSessions()
-	svc := newSessionService(t, repo, newClock())
+	svc := newSessionService(t, seededRepo(t), repo, newClock())
 
-	pair, err := svc.Start(context.Background(), 7)
+	pair, err := svc.Start(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestSession_StartGuardaApenasOHash(t *testing.T) {
 	if !ok {
 		t.Fatal("o hash SHA-256 do token deveria ter sido guardado")
 	}
-	if stored.UserID != 7 || stored.FamilyID == "" {
+	if stored.UserID != 1 || stored.FamilyID == "" {
 		t.Fatalf("registro inesperado: %+v", stored)
 	}
 }
@@ -130,10 +131,10 @@ func TestSession_StartGuardaApenasOHash(t *testing.T) {
 func TestSession_RefreshRotaciona(t *testing.T) {
 	repo := newFakeSessions()
 	clock := newClock()
-	svc := newSessionService(t, repo, clock)
+	svc := newSessionService(t, seededRepo(t), repo, clock)
 	ctx := context.Background()
 
-	first, _ := svc.Start(ctx, 7)
+	first, _ := svc.Start(ctx, 1)
 	clock.Advance(time.Hour)
 
 	second, err := svc.Refresh(ctx, first.Refresh.Value)
@@ -159,10 +160,10 @@ func TestSession_RefreshRotaciona(t *testing.T) {
 }
 
 func TestSession_ReutilizacaoDerrubaASessao(t *testing.T) {
-	svc := newSessionService(t, newFakeSessions(), newClock())
+	svc := newSessionService(t, seededRepo(t), newFakeSessions(), newClock())
 	ctx := context.Background()
 
-	first, _ := svc.Start(ctx, 7)
+	first, _ := svc.Start(ctx, 1)
 	second, err := svc.Refresh(ctx, first.Refresh.Value) // uso legítimo
 	if err != nil {
 		t.Fatal(err)
@@ -180,10 +181,10 @@ func TestSession_ReutilizacaoDerrubaASessao(t *testing.T) {
 
 func TestSession_RefreshExpirado(t *testing.T) {
 	clock := newClock()
-	svc := newSessionService(t, newFakeSessions(), clock)
+	svc := newSessionService(t, seededRepo(t), newFakeSessions(), clock)
 	ctx := context.Background()
 
-	pair, _ := svc.Start(ctx, 7)
+	pair, _ := svc.Start(ctx, 1)
 	clock.Advance(7*24*time.Hour + time.Second)
 
 	if _, err := svc.Refresh(ctx, pair.Refresh.Value); !errors.Is(err, auth.ErrInvalidRefreshToken) {
@@ -192,7 +193,7 @@ func TestSession_RefreshExpirado(t *testing.T) {
 }
 
 func TestSession_RefreshDesconhecido(t *testing.T) {
-	svc := newSessionService(t, newFakeSessions(), newClock())
+	svc := newSessionService(t, seededRepo(t), newFakeSessions(), newClock())
 
 	for _, raw := range []string{"", "nao-existe"} {
 		if _, err := svc.Refresh(context.Background(), raw); !errors.Is(err, auth.ErrInvalidRefreshToken) {
@@ -206,9 +207,9 @@ func TestSession_PerderACorridaNaoDerrubaAFamilia(t *testing.T) {
 	clock := newClock()
 	ctx := context.Background()
 
-	pair, _ := newSessionService(t, repo, clock).Start(ctx, 7)
+	pair, _ := newSessionService(t, seededRepo(t), repo, clock).Start(ctx, 1)
 
-	racy := newSessionService(t, lostRaceSessions{repo}, clock)
+	racy := newSessionService(t, seededRepo(t), lostRaceSessions{repo}, clock)
 	if _, err := racy.Refresh(ctx, pair.Refresh.Value); !errors.Is(err, auth.ErrInvalidRefreshToken) {
 		t.Fatalf("esperava ErrInvalidRefreshToken, obtive %v", err)
 	}
@@ -220,10 +221,10 @@ func TestSession_PerderACorridaNaoDerrubaAFamilia(t *testing.T) {
 }
 
 func TestSession_Logout(t *testing.T) {
-	svc := newSessionService(t, newFakeSessions(), newClock())
+	svc := newSessionService(t, seededRepo(t), newFakeSessions(), newClock())
 	ctx := context.Background()
 
-	pair, _ := svc.Start(ctx, 7)
+	pair, _ := svc.Start(ctx, 1)
 	if err := svc.Logout(ctx, pair.Refresh.Value); err != nil {
 		t.Fatal(err)
 	}
@@ -233,5 +234,58 @@ func TestSession_Logout(t *testing.T) {
 
 	if err := svc.Logout(ctx, "token-desconhecido"); err != nil {
 		t.Fatalf("logout deve ser idempotente, obtive %v", err)
+	}
+}
+
+func (r *fakeSessions) DeleteByUser(_ context.Context, userID uint64) error {
+	for hash, t := range r.byHash {
+		if t.UserID == userID {
+			delete(r.byHash, hash) // remover durante o range é seguro em Go
+		}
+	}
+	return nil
+}
+
+func (r *fakeSessions) DeleteExpired(_ context.Context, now time.Time) (int64, error) {
+	var n int64
+	for hash, t := range r.byHash {
+		if t.ExpiresAt.Before(now) {
+			delete(r.byHash, hash)
+			n++
+		}
+	}
+	return n, nil
+}
+
+func TestSession_RefreshDeContaInativaEhRecusado(t *testing.T) {
+	users := seededRepo(t)
+	svc := newSessionService(t, users, newFakeSessions(), newClock())
+	ctx := context.Background()
+
+	pair, err := svc.Start(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users.byUsername["mfcbentes"].Active = false
+
+	if _, err := svc.Refresh(ctx, pair.Refresh.Value); !errors.Is(err, auth.ErrInvalidRefreshToken) {
+		t.Fatalf("esperava ErrInvalidRefreshToken, obtive %v", err)
+	}
+}
+
+func TestSession_PurgeExpired(t *testing.T) {
+	repo := newFakeSessions()
+	clock := newClock()
+	svc := newSessionService(t, seededRepo(t), repo, clock)
+	ctx := context.Background()
+
+	if _, err := svc.Start(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(7*24*time.Hour + time.Second)
+
+	n, err := svc.PurgeExpired(ctx)
+	if err != nil || n != 1 || len(repo.byHash) != 0 {
+		t.Fatalf("esperava 1 token removido e nenhum restante; n=%d restantes=%d err=%v", n, len(repo.byHash), err)
 	}
 }

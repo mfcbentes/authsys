@@ -146,3 +146,21 @@ func (fakeStarter) Start(_ context.Context, userID uint64) (*auth.TokenPair, err
 		Refresh: auth.IssuedRefreshToken{Value: fmt.Sprintf("refresh-%d", userID), ExpiresAt: time.Unix(2_000_000, 0)},
 	}, nil
 }
+
+func TestLogin_ContaInativa(t *testing.T) {
+	repo := seededRepo(t)
+	repo.byUsername["mfcbentes"].Active = false
+	svc := newLoginService(t, repo, fakeHasher{})
+
+	// Senha correta: o sistema informa que a conta está inativa.
+	_, err := svc.Execute(context.Background(), auth.LoginInput{Username: "mfcbentes", Password: "senha-segura-123"})
+	if !errors.Is(err, auth.ErrAccountInactive) {
+		t.Fatalf("esperava ErrAccountInactive, obtive %v", err)
+	}
+
+	// Senha errada: indistinguível de qualquer outra tentativa falha.
+	_, err = svc.Execute(context.Background(), auth.LoginInput{Username: "mfcbentes", Password: "senha-errada-999"})
+	if !errors.Is(err, auth.ErrInvalidCredentials) {
+		t.Fatalf("senha errada não deve revelar a situação da conta, obtive %v", err)
+	}
+}

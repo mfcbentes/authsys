@@ -157,3 +157,23 @@ func (r *fakeRepo) FindByID(_ context.Context, id uint64) (*user.User, error) {
 	}
 	return nil, user.ErrNotFound
 }
+
+func (r *fakeRepo) SetActive(_ context.Context, id uint64, active bool) error {
+	for _, u := range r.byUsername {
+		if u.ID == id {
+			u.Active = active
+			return nil
+		}
+	}
+	return user.ErrNotFound
+}
+
+func (r *fakeRepo) UpdatePasswordHash(_ context.Context, id uint64, hash string) error {
+	for _, u := range r.byUsername {
+		if u.ID == id {
+			u.PasswordHash = hash
+			return nil
+		}
+	}
+	return user.ErrNotFound
+}

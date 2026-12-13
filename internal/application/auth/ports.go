@@ -7,9 +7,12 @@ import (
 )
 
 var (
-	ErrInvalidToken        = errors.New("token inválido")
-	ErrTokenExpired        = errors.New("token expirado")
-	ErrInvalidRefreshToken = errors.New("refresh token inválido ou expirado")
+	ErrInvalidToken           = errors.New("token inválido")
+	ErrTokenExpired           = errors.New("token expirado")
+	ErrInvalidRefreshToken    = errors.New("refresh token inválido ou expirado")
+	ErrAccountInactive        = errors.New("conta inativa")
+	ErrCurrentPasswordInvalid = errors.New("senha atual incorreta")
+	ErrPasswordUnchanged      = errors.New("a nova senha deve ser diferente da atual")
 )
 
 type PasswordHasher interface {

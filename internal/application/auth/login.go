@@ -74,6 +74,12 @@ func (s *LoginService) Execute(ctx context.Context, in LoginInput) (*LoginResult
 		return nil, ErrInvalidCredentials
 	}
 
+	// A senha estava correta, então revelar a situação da conta não ajuda um atacante.
+	if !u.Active {
+		s.log.InfoContext(ctx, "login recusado: conta inativa", slog.Uint64("user_id", u.ID))
+		return nil, ErrAccountInactive
+	}
+
 	tokens, err := s.sessions.Start(ctx, u.ID)
 	if err != nil {
 		return nil, fmt.Errorf("emitindo token: %w", err)
