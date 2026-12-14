@@ -15,12 +15,17 @@ type errorBody struct {
 }
 
 type errorDetail struct {
-	Code    string `json:"code"`    // estável, para máquinas (o front usa isto)
-	Message string `json:"message"` // legível, para humanos
+	Code      string `json:"code"`    // estável, para máquinas (o front usa isto)
+	Message   string `json:"message"` // legível, para humanos
+	RequestID string `json:"request_id,omitempty"`
 }
 
 func writeError(c *gin.Context, status int, code, message string) {
-	c.JSON(status, errorBody{Error: errorDetail{Code: code, Message: message}})
+	c.JSON(status, errorBody{Error: errorDetail{
+		Code:      code,
+		Message:   message,
+		RequestID: c.Writer.Header().Get(requestIDHeader),
+	}})
 }
 
 // Tabela: qual erro conhecido vira qual status e qual código.

@@ -3,12 +3,15 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/mfcbentes/authsys/internal/application/auth"
 )
+
+const maxUsernameKeyLen = 64
 
 type Authenticator interface {
 	Execute(ctx context.Context, in auth.LoginInput) (*auth.LoginResult, error)
@@ -39,11 +42,21 @@ func newTokenResponse(p *auth.TokenPair) TokenResponse {
 }
 
 type LoginHandler struct {
-	login Authenticator
+	login      Authenticator
+	byUsername RateLimiter
 }
 
-func NewLoginHandler(a Authenticator) *LoginHandler {
-	return &LoginHandler{login: a}
+func NewLoginHandler(a Authenticator, byUsername RateLimiter) *LoginHandler {
+	return &LoginHandler{login: a, byUsername: byUsername}
+}
+
+// usernameKey normaliza como o cadastro (senão "ANA" e "ana" teriam baldes diferentes).
+func usernameKey(raw string) (string, bool) {
+	k := strings.ToLower(strings.TrimSpace(raw))
+	if k == "" || len(k) > maxUsernameKeyLen {
+		return "", false
+	}
+	return k, true
 }
 
 func (h *LoginHandler) Handle(c *gin.Context) {
@@ -53,6 +66,13 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeError(c, http.StatusBadRequest, "invalid_json", "corpo da requisição inválido")
 		return
+	}
+
+	if key, ok := usernameKey(req.Username); ok && h.byUsername != nil {
+		if allowed, wait := h.byUsername.Allow(key); !allowed {
+			tooManyRequests(c, wait)
+			return
+		}
 	}
 
 	res, err := h.login.Execute(c.Request.Context(), auth.LoginInput{
