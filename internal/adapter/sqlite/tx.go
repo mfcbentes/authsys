@@ -9,7 +9,6 @@ import (
 )
 
 // withTx executa fn numa transação: confirma se fn devolver nil e desfaz caso contrário.
-// O SessionRepository.Rotate tem a mesma estrutura escrita "à mão" (veja o desafio).
 func withTx(ctx context.Context, db *sql.DB, q *sqlcgen.Queries, fn func(q *sqlcgen.Queries) error) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
