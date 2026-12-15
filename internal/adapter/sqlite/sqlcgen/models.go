@@ -8,6 +8,26 @@ import (
 	"database/sql"
 )
 
+type Feature struct {
+	ID   int64
+	Code string
+	Name string
+}
+
+type Profile struct {
+	ID        int64
+	Name      string
+	NameKey   string
+	IsSystem  int64
+	Active    int64
+	CreatedAt int64
+}
+
+type ProfileFeature struct {
+	ProfileID int64
+	FeatureID int64
+}
+
 type RefreshToken struct {
 	ID        int64
 	UserID    int64
@@ -26,4 +46,10 @@ type User struct {
 	Email        string
 	PasswordHash string
 	Active       int64
+}
+
+type UserProfile struct {
+	UserID    int64
+	ProfileID int64
+	IsDefault int64
 }
