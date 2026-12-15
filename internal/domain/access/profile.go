@@ -22,6 +22,7 @@ var (
 	ErrFeatureNotFound        = errors.New("função não encontrada no catálogo")
 	ErrSystemProfileProtected = errors.New("o perfil Administrador do Sistema é protegido")
 	ErrInvalidAssignment      = errors.New("vínculo de perfis inválido: sem repetições e com um perfil padrão entre os informados")
+	ErrProfileInUse           = errors.New("o perfil possui usuários vinculados; inative-o em vez de excluir")
 )
 
 type Profile struct {
@@ -100,6 +101,14 @@ func ValidateAssignment(profileIDs []uint64, defaultID uint64) error {
 	}
 	if !seen[defaultID] {
 		return ErrInvalidAssignment
+	}
+	return nil
+}
+
+// EnsureCanDelete: o perfil de sistema nunca pode ser excluído.
+func (p *Profile) EnsureCanDelete() error {
+	if p.IsSystem {
+		return ErrSystemProfileProtected
 	}
 	return nil
 }

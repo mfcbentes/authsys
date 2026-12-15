@@ -32,4 +32,8 @@ type Repository interface {
 
 	// CountActiveAdmins conta usuários ATIVOS que possuem o perfil de sistema.
 	CountActiveAdmins(ctx context.Context) (int, error)
+
+	// DeleteProfile exclui um perfil COMUM e as funções liberadas a ele. ErrProfileNotFound,
+	// ErrSystemProfileProtected e ErrProfileInUse (há usuários vinculados: inative em vez de excluir).
+	DeleteProfile(ctx context.Context, id uint64) error
 }

@@ -97,6 +97,18 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (i
 	return id, err
 }
 
+const deleteProfile = `-- name: DeleteProfile :execrows
+DELETE FROM profiles WHERE id = ?
+`
+
+func (q *Queries) DeleteProfile(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteProfile, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getProfileByID = `-- name: GetProfileByID :one
 SELECT id, name, name_key, is_system, active, created_at FROM profiles WHERE id = ?
 `

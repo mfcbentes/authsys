@@ -55,3 +55,6 @@ FROM users u
 JOIN user_profiles up ON up.user_id = u.id
 JOIN profiles p ON p.id = up.profile_id
 WHERE u.active = 1 AND p.is_system = 1;
+
+-- name: DeleteProfile :execrows
+DELETE FROM profiles WHERE id = ?;

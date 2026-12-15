@@ -58,10 +58,16 @@ func TestSystemProfile_Protegido(t *testing.T) {
 		!errors.Is(system.EnsureFeaturesEditable(), access.ErrSystemProfileProtected) {
 		t.Fatal("o perfil de sistema não pode ser inativado nem ter funções alteradas")
 	}
+	if !errors.Is(system.EnsureCanDelete(), access.ErrSystemProfileProtected) {
+		t.Fatal("o perfil de sistema não pode ser excluído")
+	}
 
 	common, _ := access.NewProfile("Recepção Internação - Operacional", now)
 	if common.EnsureCanDeactivate() != nil || common.EnsureFeaturesEditable() != nil {
 		t.Fatal("perfis comuns são totalmente editáveis")
+	}
+	if common.EnsureCanDelete() != nil {
+		t.Fatal("perfis comuns podem ser excluídos")
 	}
 }
 

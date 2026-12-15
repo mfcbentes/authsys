@@ -332,5 +332,33 @@ func translateProfileCreateError(err error) error {
 
 func foreignKeyViolation(err error) bool {
 	var se *msqlite.Error
-	return errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
+	if !errors.As(err, &se) {
+		return false
+	}
+	if se.Code()&0xff != sqlite3.SQLITE_CONSTRAINT {
+		return false
+	}
+	return strings.Contains(se.Error(), "FOREIGN KEY constraint failed")
+}
+
+func (r *AccessRepository) DeleteProfile(ctx context.Context, id uint64) error {
+	p, err := getProfile(ctx, r.q, id) // ErrProfileNotFound
+	if err != nil {
+		return err
+	}
+	if err := p.EnsureCanDelete(); err != nil {
+		return err
+	}
+
+	n, err := r.q.DeleteProfile(ctx, int64(id))
+	if err != nil {
+		if foreignKeyViolation(err) {
+			return access.ErrProfileInUse // o ON DELETE RESTRICT de user_profiles recusou
+		}
+		return fmt.Errorf("excluindo perfil: %w", err)
+	}
+	if n == 0 {
+		return access.ErrProfileNotFound // sumiu entre a leitura e a exclusão
+	}
+	return nil
 }

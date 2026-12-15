@@ -287,3 +287,58 @@ func TestAccessRepository_CountActiveAdmins(t *testing.T) {
 		t.Fatal("administrador inativo não conta")
 	}
 }
+
+func TestAccessRepository_DeleteProfile(t *testing.T) {
+	repo, users, _ := newAccessFixture(t)
+	ctx := context.Background()
+	maria := mustUser(t, users, "maria")
+
+	profile := mustProfile(t, repo, "Recepção Internação - Operacional")
+	if err := repo.SetProfileFeatures(ctx, profile.ID, []string{access.FeatureDemoAdmission}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetUserProfiles(ctx, maria.ID, []uint64{profile.ID}, profile.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1) Com usuário vinculado: recusado, e NADA muda (nem as funções do perfil).
+	if err := repo.DeleteProfile(ctx, profile.ID); !errors.Is(err, access.ErrProfileInUse) {
+		t.Fatalf("esperava ErrProfileInUse, obtive %v", err)
+	}
+	if _, err := repo.GetProfile(ctx, profile.ID); err != nil {
+		t.Fatalf("o perfil deveria continuar existindo: %v", err)
+	}
+	if fs, _ := repo.ProfileFeatures(ctx, profile.ID); featureCodes(fs) != "demo_admission" {
+		t.Fatal("a exclusão recusada não pode ter apagado as funções do perfil")
+	}
+
+	// 2) Desvinculado: a exclusão passa e leva as funções junto (CASCADE).
+	if err := repo.SetUserProfiles(ctx, maria.ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteProfile(ctx, profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.GetProfile(ctx, profile.ID); !errors.Is(err, access.ErrProfileNotFound) {
+		t.Fatalf("o perfil deveria ter sido excluído, obtive %v", err)
+	}
+	if fs, _ := repo.ProfileFeatures(ctx, profile.ID); len(fs) != 0 {
+		t.Fatalf("sobraram funções órfãs: %s", featureCodes(fs))
+	}
+}
+
+func TestAccessRepository_DeleteProfile_Protegidos(t *testing.T) {
+	repo, _, system := newAccessFixture(t)
+	ctx := context.Background()
+
+	if err := repo.DeleteProfile(ctx, system.ID); !errors.Is(err, access.ErrSystemProfileProtected) {
+		t.Errorf("perfil de sistema: esperava ErrSystemProfileProtected, obtive %v", err)
+	}
+	if _, err := repo.GetProfile(ctx, system.ID); err != nil {
+		t.Error("o perfil de sistema deve continuar existindo")
+	}
+
+	if err := repo.DeleteProfile(ctx, 999); !errors.Is(err, access.ErrProfileNotFound) {
+		t.Errorf("inexistente: esperava ErrProfileNotFound, obtive %v", err)
+	}
+}
