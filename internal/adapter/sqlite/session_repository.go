@@ -44,35 +44,33 @@ func (r *SessionRepository) FindByHash(ctx context.Context, hash string) (*sessi
 }
 
 func (r *SessionRepository) Rotate(ctx context.Context, oldID uint64, next *session.RefreshToken, now time.Time) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("iniciando transação: %w", err)
-	}
-	defer tx.Rollback() // desfaz tudo se sairmos antes do Commit; é no-op depois dele
+	var newID int64
 
-	qtx := r.q.WithTx(tx) // as MESMAS queries, agora dentro da transação
+	err := withTx(ctx, r.db, r.q, func(q *sqlcgen.Queries) error {
+		// A escrita vem PRIMEIRO: quem perder a corrida recebe 0 linhas afetadas.
+		n, err := q.RevokeRefreshToken(ctx, sqlcgen.RevokeRefreshTokenParams{
+			RevokedAt: sql.NullInt64{Int64: now.Unix(), Valid: true},
+			ID:        int64(oldID),
+		})
+		if err != nil {
+			return fmt.Errorf("revogando refresh token: %w", err)
+		}
+		if n == 0 {
+			return session.ErrAlreadyRevoked
+		}
 
-	// A escrita vem primeiro: quem perder a corrida recebe 0 linhas afetadas.
-	n, err := qtx.RevokeRefreshToken(ctx, sqlcgen.RevokeRefreshTokenParams{
-		RevokedAt: sql.NullInt64{Int64: now.Unix(), Valid: true},
-		ID:        int64(oldID),
+		id, err := q.CreateRefreshToken(ctx, createParams(next))
+		if err != nil {
+			return fmt.Errorf("criando refresh token rotacionado: %w", err)
+		}
+		newID = id
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("revogando refresh token: %w", err)
-	}
-	if n == 0 {
-		return session.ErrAlreadyRevoked
+		return err
 	}
 
-	id, err := qtx.CreateRefreshToken(ctx, createParams(next))
-	if err != nil {
-		return fmt.Errorf("criando refresh token rotacionado: %w", err)
-	}
-	next.ID = uint64(id)
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("confirmando transação: %w", err)
-	}
+	next.ID = uint64(newID) // só depois do Commit: não mexemos no objeto do chamador antes de dar certo
 	return nil
 }
 
